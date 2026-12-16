@@ -10,7 +10,7 @@ import json
 import math
 import os
 import re
-import tempfile
+import secrets
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -31,7 +31,7 @@ UUID: Scrubber = (
     "<uuid>",
 )
 ISO_DATETIME: Scrubber = (
-    re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?\b"),
+    re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"),
     "<datetime>",
 )
 ISO_DATE: Scrubber = (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), "<date>")
@@ -105,7 +105,7 @@ def _request_sections(request: Mapping[str, Any]) -> list[tuple[str, str]]:
             sections.extend(_message_sections(messages, "messages"))
         else:
             sections.append(("messages", _to_json(messages)))
-    for key in sorted(k for k in request if k not in ("system", "messages")):
+    for key in sorted((k for k in request if k not in ("system", "messages")), key=str):
         value = request[key]
         sections.append((str(key), value if isinstance(value, str) else _to_json(value)))
     return sections
@@ -255,21 +255,17 @@ def _env_update() -> bool:
 
 def _write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    # Not mkstemp: its 0600 mode would need os.umask() to undo, which is process-wide and racy.
+    # Creating with 0666 lets the kernel apply the umask, like a plain open() would.
+    tmp = path.parent / f".{path.name}.{secrets.token_hex(8)}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
-        os.chmod(tmp, 0o666 & ~_umask())
         os.replace(tmp, path)
     except BaseException:
-        Path(tmp).unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
         raise
-
-
-def _umask() -> int:
-    mask = os.umask(0)
-    os.umask(mask)
-    return mask
 
 
 # --------------------------------------------------------------------------------- store
@@ -309,6 +305,8 @@ class SnapshotStore:
                 return fh.read().replace("\r\n", "\n")
         except FileNotFoundError:
             return None
+        except UnicodeDecodeError as exc:
+            raise SnapshotError(f"prompt snapshot {path} is not valid UTF-8: {exc}") from None
 
     def render(self, value: Any, scrubbers: Iterable[Scrubber] = ()) -> str:
         return scrub(serialize(value), [*self.scrubbers, *scrubbers])
