@@ -10,11 +10,16 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "GuiDobelin" }]
-keywords = []
+keywords = ["llm", "prompt", "snapshot-testing", "pytest", "regression-testing", "prompt-engineering", "golden-files"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
+    "Framework :: Pytest",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
 ]
 dependencies = []
 
@@ -23,6 +28,9 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 prompt-snapshot = "prompt_snapshot.cli:main"
+
+[project.entry-points.pytest11]
+prompt_snapshot = "prompt_snapshot.plugin"
 
 [project.urls]
 Homepage = "https://github.com/GuiDobelin/prompt-snapshot"
@@ -40,3 +48,4 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-p pytester"
