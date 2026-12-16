@@ -19,8 +19,8 @@ from prompt_snapshot.core import (
     Scrubber,
     SnapshotError,
     SnapshotStore,
-    _env_update,
     safe_name,
+    update_requested,
 )
 
 HINT = f"Run pytest with --prompt-snapshot-update (or {UPDATE_ENV}=1) to accept the new version."
@@ -50,10 +50,10 @@ class PromptSnapshot:
     ``-2``, a third ``-3``, and so on.
     """
 
-    def __init__(self, session: _Session, directory: Path, test_name: str, nodeid: str) -> None:
+    def __init__(self, session: _Session, directory: Path, test_id: str, nodeid: str) -> None:
         self._session = session
         self._store = session.store(directory)
-        self._test_name = test_name
+        self._test_id = test_id
         self._nodeid = nodeid
         self._unnamed = 0
 
@@ -67,7 +67,8 @@ class PromptSnapshot:
         __tracebackhide__ = True
         if name is None:
             self._unnamed += 1
-            name = self._test_name if self._unnamed == 1 else f"{self._test_name}-{self._unnamed}"
+            raw = self._test_id if self._unnamed == 1 else f"{self._test_id}-{self._unnamed}"
+            name = safe_name(raw)
         path = self._store.path_for(name)
         owner = self._session.owners.setdefault(path, self._nodeid)
         if owner != self._nodeid:
@@ -91,7 +92,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    update = config.getoption("--prompt-snapshot-update") or _env_update()
+    update = config.getoption("--prompt-snapshot-update") or update_requested()
     config.stash[_session_key] = _Session(update)
 
 
@@ -103,7 +104,7 @@ def prompt_snapshot(request: pytest.FixtureRequest) -> PromptSnapshot:
     directory = test_file.parent / DIRNAME / test_file.stem
     # nodeid "tests/test_x.py::TestA::test_b[p]" -> "TestA.test_b[p]": classes stay distinct.
     local_id = request.node.nodeid.split("::", 1)[-1].replace("::", ".")
-    return PromptSnapshot(session, directory, safe_name(local_id), request.node.nodeid)
+    return PromptSnapshot(session, directory, local_id, request.node.nodeid)
 
 
 def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> None:

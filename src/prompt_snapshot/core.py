@@ -250,8 +250,15 @@ def _ci() -> bool:
     return os.environ.get("CI", "").strip().lower() not in ("", "0", "false", "no")
 
 
-def _env_update() -> bool:
+def update_requested() -> bool:
+    """True when the ``PROMPT_SNAPSHOT_UPDATE`` env var asks to accept changed snapshots."""
     return os.environ.get(UPDATE_ENV, "").strip().lower() in ("1", "true", "yes")
+
+
+def read_snapshot(path: str | os.PathLike[str]) -> str:
+    """Read a snapshot file the way it is compared: UTF-8, CRLF normalized to LF."""
+    with open(path, encoding="utf-8", newline="") as fh:
+        return fh.read().replace("\r\n", "\n")
 
 
 def _write_atomic(path: Path, text: str) -> None:
@@ -290,7 +297,7 @@ class SnapshotStore:
         hint: str = DEFAULT_HINT,
     ) -> None:
         self.directory = Path(directory)
-        self.update = _env_update() if update is None else update
+        self.update = update_requested() if update is None else update
         self.create_missing = (not _ci()) if create_missing is None else create_missing
         self.scrubbers = list(scrubbers)
         self.hint = hint
@@ -302,8 +309,7 @@ class SnapshotStore:
     def read(self, name: str) -> str | None:
         path = self.path_for(name)
         try:
-            with path.open(encoding="utf-8", newline="") as fh:
-                return fh.read().replace("\r\n", "\n")
+            return read_snapshot(path)
         except FileNotFoundError:
             return None
         except UnicodeDecodeError as exc:
