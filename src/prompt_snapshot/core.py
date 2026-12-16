@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 SUFFIX = ".txt"
+DIRNAME = "__prompt_snapshots__"
 UPDATE_ENV = "PROMPT_SNAPSHOT_UPDATE"
 DEFAULT_HINT = f"Set {UPDATE_ENV}=1 to accept the new version."
 
