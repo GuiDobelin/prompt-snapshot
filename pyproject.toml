@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prompt-snapshot"
+version = "0.1.0"
+description = "Snapshot (golden-file) regression tests for LLM prompts: a pytest fixture, readable diffs and a token-budget CLI"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "GuiDobelin" }]
+keywords = []
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+prompt-snapshot = "prompt_snapshot.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/GuiDobelin/prompt-snapshot"
+Issues = "https://github.com/GuiDobelin/prompt-snapshot/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prompt_snapshot"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
