@@ -10,6 +10,7 @@ from prompt_snapshot import (
     ISO_DATETIME,
     UUID,
     Outcome,
+    SnapshotError,
     SnapshotMismatch,
     SnapshotMissing,
     SnapshotStore,
@@ -284,3 +285,26 @@ def test_unicode_round_trip(tmp_path):
     store = SnapshotStore(tmp_path)
     store.assert_match("Résumé — 日本語", "p")
     assert store.assert_match("Résumé — 日本語", "p") is Outcome.MATCHED
+
+
+def test_datetime_followed_by_letters_is_scrubbed_whole():
+    assert scrub("at 2026-12-16T09:00:00Zabc", [ISO_DATETIME]) == "at <datetime>abc"
+
+
+def test_request_with_mixed_key_types():
+    text = serialize({"system": "s", 1: "one", "b": 2})
+    assert "--- 1 ---\none\n" in text
+    assert "--- b ---\n2\n" in text
+
+
+def test_non_utf8_snapshot_reports_the_path(tmp_path):
+    (tmp_path / "p.txt").write_bytes("Résumé".encode("latin-1"))
+    with pytest.raises(SnapshotError, match=r"p\.txt is not valid UTF-8"):
+        SnapshotStore(tmp_path).assert_match("Résumé", "p")
+
+
+def test_write_does_not_change_the_process_umask(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(os, "umask", lambda mask: calls.append(mask) or 0o022)
+    SnapshotStore(tmp_path).assert_match("x", "p")
+    assert calls == []
