@@ -308,3 +308,11 @@ def test_write_does_not_change_the_process_umask(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "umask", lambda mask: calls.append(mask) or 0o022)
     SnapshotStore(tmp_path).assert_match("x", "p")
     assert calls == []
+
+
+def test_mismatch_path_is_relative_to_the_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    store = SnapshotStore(tmp_path / "snaps")
+    store.assert_match("a", "p")
+    with pytest.raises(SnapshotMismatch, match=r"changed \(snaps/p\.txt\)"):
+        store.assert_match("b", "p")
