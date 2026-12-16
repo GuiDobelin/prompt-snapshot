@@ -314,6 +314,7 @@ class SnapshotStore:
 
     def assert_match(self, value: Any, name: str, *, scrubbers: Iterable[Scrubber] = ()) -> Outcome:
         """Compare ``value`` with snapshot ``name``; raise :class:`SnapshotError` if it differs."""
+        __tracebackhide__ = True  # pytest: show the diff, not this function's source
         path = self.path_for(name)
         actual = self.render(value, scrubbers)
         expected = self.read(name)
@@ -322,7 +323,7 @@ class SnapshotStore:
         elif expected is None:
             if not (self.create_missing or self.update):
                 raise SnapshotMissing(
-                    f"prompt snapshot {name!r} does not exist ({path}). {self.hint}"
+                    f"prompt snapshot {name!r} does not exist ({_display(path)}). {self.hint}"
                 )
             _write_atomic(path, actual)
             outcome = Outcome.CREATED
@@ -341,11 +342,19 @@ class SnapshotStore:
         return outcome
 
 
+def _display(path: Path) -> str:
+    """The path relative to the working directory when it is inside it (shorter test output)."""
+    try:
+        return str(path.resolve().relative_to(Path.cwd().resolve()))
+    except (ValueError, OSError):
+        return str(path)
+
+
 def _mismatch_message(name: str, path: Path, expected: str, actual: str, hint: str) -> str:
     before, after = estimate_tokens(expected), estimate_tokens(actual)
     diff = format_diff(expected, actual, fromfile=f"{name} (snapshot)", tofile=f"{name} (actual)")
     return (
-        f"prompt snapshot {name!r} changed ({path})\n"
+        f"prompt snapshot {name!r} changed ({_display(path)})\n"
         f"~{before} -> ~{after} tokens ({after - before:+d}), "
         f"{len(expected)} -> {len(actual)} chars\n\n{diff}\n{hint}"
     )
