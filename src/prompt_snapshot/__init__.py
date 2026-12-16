@@ -13,9 +13,11 @@ from prompt_snapshot.core import (
     SnapshotStore,
     estimate_tokens,
     format_diff,
+    read_snapshot,
     safe_name,
     scrub,
     serialize,
+    update_requested,
     validate_name,
 )
 
@@ -34,8 +36,10 @@ __all__ = [
     "__version__",
     "estimate_tokens",
     "format_diff",
+    "read_snapshot",
     "safe_name",
     "scrub",
     "serialize",
+    "update_requested",
     "validate_name",
 ]

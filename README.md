@@ -177,7 +177,8 @@ store.assert_match({"system": "Today is 2026-12-16.", "messages": []}, "system-p
 - Snapshot names that differ only in case (`Prompt` / `prompt`) share one file on macOS and
   Windows. Keep names lowercase if your team uses those systems.
 - With `pytest-xdist`, two tests that use the same explicit name in different workers are not
-  detected as a clash.
+  detected as a clash, and the `prompt snapshots: ...` summary line is not printed (the counts
+  live in the workers). Updating with `-n` works; check `git status` for the changed files.
 
 ## Development
 

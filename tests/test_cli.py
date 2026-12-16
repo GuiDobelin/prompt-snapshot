@@ -125,3 +125,23 @@ def test_cli_does_not_import_pytest():
     code = "import sys, prompt_snapshot.cli; print('pytest' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
+
+
+def test_list_skips_hidden_dirs_and_any_virtualenv(tmp_path, capsys):
+    for parent in ("env", ".venv-3.12", ".tox/py311", "tests"):
+        folder = tmp_path / parent / "__prompt_snapshots__"
+        folder.mkdir(parents=True)
+        (folder / "p.txt").write_text("x")
+    (tmp_path / "env" / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    assert main(["list", str(tmp_path), "--json"]) == 0
+    paths = [row["path"] for row in json.loads(capsys.readouterr().out)]
+    assert paths == [str(tmp_path / "tests" / "__prompt_snapshots__" / "p.txt")]
+
+
+def test_list_counts_only_newlines_as_lines(tmp_path, capsys):
+    folder = tmp_path / "__prompt_snapshots__"
+    folder.mkdir()
+    (folder / "a.txt").write_text("one\fstill one same line\ntwo")
+    (folder / "b.txt").write_text("")
+    assert main(["list", str(tmp_path), "--json"]) == 0
+    assert [r["lines"] for r in json.loads(capsys.readouterr().out)] == [2, 0]

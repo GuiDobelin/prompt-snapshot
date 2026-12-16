@@ -7,9 +7,9 @@ from pathlib import Path
 
 import prompt_snapshot
 from prompt_snapshot import __version__
-from prompt_snapshot.core import DIRNAME, SUFFIX, estimate_tokens, format_diff
+from prompt_snapshot.core import DIRNAME, SUFFIX, estimate_tokens, format_diff, read_snapshot
 
-_SKIP_DIRS = {".git", ".hg", ".venv", "venv", "node_modules", "__pycache__", ".tox", ".nox"}
+_SKIP_DIRS = {"node_modules", "__pycache__", "site-packages"}
 
 
 class CliError(Exception):
@@ -18,8 +18,7 @@ class CliError(Exception):
 
 def _read(path: Path) -> str:
     try:
-        with path.open(encoding="utf-8", newline="") as fh:
-            return fh.read().replace("\r\n", "\n")
+        return read_snapshot(path)
     except UnicodeDecodeError:
         raise CliError(f"{path}: not valid UTF-8") from None
     except OSError as exc:
@@ -39,10 +38,23 @@ def find_snapshots(paths: Sequence[Path]) -> list[Path]:
     return sorted(dict.fromkeys(found))
 
 
+def _skip(directory: Path) -> bool:
+    name = directory.name
+    if name.startswith(".") or name in _SKIP_DIRS:
+        return True
+    # any virtualenv, whatever it is called
+    return (directory / "pyvenv.cfg").is_file()
+
+
+def _line_count(text: str) -> int:
+    # not splitlines(): it also breaks on form feeds, U+2028 and friends
+    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+
+
 def _walk(root: Path, inside: bool) -> Iterator[Path]:
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
         here = Path(dirpath)
+        dirnames[:] = sorted(d for d in dirnames if not _skip(here / d))
         if inside or DIRNAME in here.relative_to(root).parts:
             for name in sorted(filenames):
                 if name.endswith(SUFFIX) and not name.startswith("."):
@@ -57,7 +69,7 @@ def _list(args: argparse.Namespace) -> int:
         rows.append(
             {
                 "path": str(path),
-                "lines": len(text.splitlines()),
+                "lines": _line_count(text),
                 "chars": len(text),
                 "tokens": tokens,
                 "over_budget": args.max_tokens is not None and tokens > args.max_tokens,

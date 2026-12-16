@@ -146,3 +146,21 @@ def test_no_summary_line_without_snapshots(pytester):
 
 def test_option_is_listed_in_help(pytester):
     pytester.runpytest("--help").stdout.fnmatch_lines(["*--prompt-snapshot-update*"])
+
+
+def test_repeated_unnamed_calls_with_a_long_test_id(pytester):
+    long_param = "p" * 110
+    pytester.makepyfile(
+        test_long=f"""
+        import pytest
+
+        @pytest.mark.parametrize("x", ["{long_param}"])
+        def test_x(prompt_snapshot, x):
+            prompt_snapshot("one")
+            prompt_snapshot("two")
+        """
+    )
+    pytester.runpytest().assert_outcomes(passed=1)
+    files = list((pytester.path / "__prompt_snapshots__" / "test_long").iterdir())
+    assert len(files) == 2
+    assert all(len(f.stem) <= 120 for f in files)
