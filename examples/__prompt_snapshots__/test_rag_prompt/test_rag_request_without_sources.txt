@@ -1,0 +1,16 @@
+--- system ---
+You answer questions using only the numbered sources below.
+Cite every claim as [n]. If the sources do not contain the answer, say so.
+
+--- messages[0] user ---
+Sources:
+
+
+
+Question: Where are embeddings stored?
+
+--- max_tokens ---
+1024
+
+--- model ---
+claude-opus-5-5
